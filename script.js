@@ -1,7 +1,7 @@
 
 /* =========================================
    DANIEL IRUNGU - PROFESSIONAL PORTFOLIO
-   Complete tab navigation and mobile menu
+   Responsive navigation and page management
 ========================================= */
 
 document.addEventListener("DOMContentLoaded", () => {
@@ -13,8 +13,7 @@ document.addEventListener("DOMContentLoaded", () => {
 
   const menuToggle = document.getElementById("menu-toggle");
   const navLinks = document.getElementById("nav-links");
-
-  const main = document.querySelector("main");
+  const yearElement = document.getElementById("year");
 
   const sections = Array.from(
     document.querySelectorAll("main .page-section[id]")
@@ -24,21 +23,23 @@ document.addEventListener("DOMContentLoaded", () => {
     document.querySelectorAll('.nav-links a[href^="#"]')
   );
 
-  const yearElement = document.getElementById("year");
-
   // ---------------------------------------
-  // 2. BASIC VALIDATION
+  // 2. CHECK REQUIRED PAGE ELEMENTS
   // ---------------------------------------
 
-  if (!main || sections.length === 0) {
+  if (sections.length === 0) {
     console.error(
-      "Portfolio navigation could not start: main sections are missing."
+      "Portfolio error: No page sections were found."
     );
     return;
   }
 
+  const sectionIds = new Set(
+    sections.map((section) => section.id)
+  );
+
   // ---------------------------------------
-  // 3. UPDATE FOOTER YEAR
+  // 3. UPDATE FOOTER YEAR AUTOMATICALLY
   // ---------------------------------------
 
   if (yearElement) {
@@ -46,13 +47,11 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ---------------------------------------
-  // 4. CLOSE MOBILE MENU
+  // 4. MOBILE MENU FUNCTIONS
   // ---------------------------------------
 
   function closeMenu() {
-    if (!menuToggle || !navLinks) {
-      return;
-    }
+    if (!menuToggle || !navLinks) return;
 
     navLinks.classList.remove("show");
 
@@ -63,38 +62,44 @@ document.addEventListener("DOMContentLoaded", () => {
     );
   }
 
-  // ---------------------------------------
-  // 5. OPEN OR CLOSE MOBILE MENU
-  // ---------------------------------------
+  function toggleMenu() {
+    if (!menuToggle || !navLinks) return;
+
+    const isOpen = navLinks.classList.toggle("show");
+
+    menuToggle.setAttribute(
+      "aria-expanded",
+      String(isOpen)
+    );
+
+    menuToggle.setAttribute(
+      "aria-label",
+      isOpen
+        ? "Close navigation menu"
+        : "Open navigation menu"
+    );
+  }
 
   if (menuToggle && navLinks) {
-    menuToggle.addEventListener("click", () => {
-      const isOpen = navLinks.classList.toggle("show");
-
-      menuToggle.setAttribute(
-        "aria-expanded",
-        String(isOpen)
-      );
-
-      menuToggle.setAttribute(
-        "aria-label",
-        isOpen
-          ? "Close navigation menu"
-          : "Open navigation menu"
-      );
+    menuToggle.addEventListener("click", (event) => {
+      event.stopPropagation();
+      toggleMenu();
     });
 
-    // Close the menu when clicking outside it.
+    // Close when clicking outside the menu.
     document.addEventListener("click", (event) => {
-      const clickedInsideMenu = navLinks.contains(event.target);
-      const clickedToggle = menuToggle.contains(event.target);
+      const clickedInsideMenu =
+        navLinks.contains(event.target);
+
+      const clickedToggle =
+        menuToggle.contains(event.target);
 
       if (!clickedInsideMenu && !clickedToggle) {
         closeMenu();
       }
     });
 
-    // Close the menu with the Escape key.
+    // Close when pressing Escape.
     document.addEventListener("keydown", (event) => {
       if (event.key === "Escape") {
         closeMenu();
@@ -103,22 +108,17 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ---------------------------------------
-  // 6. SHOW ONLY THE SELECTED TAB
+  // 5. DISPLAY THE SELECTED PORTFOLIO PAGE
   // ---------------------------------------
 
   function showTab(sectionId, updateHistory = true) {
-    const selectedSection = sections.find(
-      (section) => section.id === sectionId
-    );
-
-    // Do not navigate to a section that does not exist.
-    if (!selectedSection) {
+    if (!sectionIds.has(sectionId)) {
       return;
     }
 
-    // Hide every section except the selected section.
+    // Show the selected section and hide the others.
     sections.forEach((section) => {
-      const isSelected = section === selectedSection;
+      const isSelected = section.id === sectionId;
 
       section.hidden = !isSelected;
 
@@ -129,9 +129,11 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    // Highlight only the navigation link for the selected tab.
+    // Update the active navigation link.
     navigationLinks.forEach((link) => {
-      const linkSection = link.getAttribute("href").substring(1);
+      const linkSection = link
+        .getAttribute("href")
+        .substring(1);
 
       const isActive = linkSection === sectionId;
 
@@ -144,7 +146,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     });
 
-    // Update the browser URL without reloading the website.
+    // Update the browser address without reloading.
     if (updateHistory) {
       const newUrl = `#${sectionId}`;
 
@@ -157,7 +159,7 @@ document.addEventListener("DOMContentLoaded", () => {
       }
     }
 
-    // Start each selected tab at the top.
+    // Start the selected page at the top.
     window.scrollTo({
       top: 0,
       behavior: "auto"
@@ -168,18 +170,27 @@ document.addEventListener("DOMContentLoaded", () => {
   }
 
   // ---------------------------------------
-  // 7. HANDLE ALL INTERNAL NAVIGATION LINKS
+  // 6. HANDLE INTERNAL PAGE NAVIGATION
   // ---------------------------------------
 
   document.querySelectorAll('a[href^="#"]').forEach((link) => {
     link.addEventListener("click", (event) => {
-      const sectionId = link.getAttribute("href").substring(1);
+      const href = link.getAttribute("href");
 
-      const sectionExists = sections.some(
-        (section) => section.id === sectionId
-      );
+      if (!href || href === "#") return;
 
-      if (!sectionExists) {
+      const sectionId = href.substring(1);
+
+      // Allow normal browser behaviour for other anchors.
+      if (!sectionIds.has(sectionId)) return;
+
+      // Preserve opening links in new tabs.
+      if (
+        event.ctrlKey ||
+        event.metaKey ||
+        event.shiftKey ||
+        event.altKey
+      ) {
         return;
       }
 
@@ -190,35 +201,40 @@ document.addEventListener("DOMContentLoaded", () => {
   });
 
   // ---------------------------------------
-  // 8. HANDLE BROWSER BACK AND FORWARD
+  // 7. HANDLE BROWSER BACK AND FORWARD
   // ---------------------------------------
 
   window.addEventListener("popstate", () => {
-    const requestedSection = window.location.hash.substring(1);
+    const requestedSection =
+      window.location.hash.substring(1);
 
-    const sectionExists = sections.some(
-      (section) => section.id === requestedSection
-    );
+    const sectionId = sectionIds.has(requestedSection)
+      ? requestedSection
+      : "home";
 
-    showTab(
-      sectionExists ? requestedSection : "home",
-      false
-    );
+    showTab(sectionId, false);
   });
 
   // ---------------------------------------
-  // 9. OPEN THE CORRECT TAB ON PAGE LOAD
+  // 8. OPEN THE CORRECT PAGE ON LOAD
   // ---------------------------------------
 
-  const initialSection = window.location.hash.substring(1);
+  const requestedSection =
+    window.location.hash.substring(1);
 
-  const initialSectionExists = sections.some(
-    (section) => section.id === initialSection
-  );
+  const initialSection = sectionIds.has(requestedSection)
+    ? requestedSection
+    : "home";
 
-  showTab(
-    initialSectionExists ? initialSection : "home",
-    false
-  );
+  showTab(initialSection, false);
+
+  // Correct an invalid or missing URL hash.
+  if (window.location.hash !== `#${initialSection}`) {
+    window.history.replaceState(
+      { section: initialSection },
+      "",
+      `#${initialSection}`
+    );
+  }
 
 });
